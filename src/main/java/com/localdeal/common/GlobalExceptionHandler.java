@@ -13,8 +13,10 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(BusinessException.class)
   public ResponseEntity<Map<String, Object>> business(BusinessException e) {
-    return ResponseEntity.status(e.status())
-        .body(Map.of("code", e.status().value(), "message", e.getMessage()));
+    var response = ResponseEntity.status(e.status());
+    if (e instanceof RateLimitException limited)
+      response.header(HttpHeaders.RETRY_AFTER, String.valueOf(limited.retryAfterSeconds()));
+    return response.body(Map.of("code", e.status().value(), "message", e.getMessage()));
   }
 
   @ExceptionHandler({MethodArgumentNotValidException.class, IllegalArgumentException.class})

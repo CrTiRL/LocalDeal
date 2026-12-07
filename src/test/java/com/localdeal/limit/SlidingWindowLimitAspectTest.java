@@ -62,7 +62,10 @@ class SlidingWindowLimitAspectTest {
 
   @Test
   void globalRejectionStopsEndpoint() throws Exception {
-    assertThrows(RateLimitException.class, () -> aspect.around(point, annotation()));
+    assertEquals(
+        5,
+        assertThrows(RateLimitException.class, () -> aspect.around(point, annotation()))
+            .retryAfterSeconds());
     verifyNoInteractions(point);
   }
 
@@ -108,6 +111,7 @@ class SlidingWindowLimitAspectTest {
             .build();
     mvc.perform(get("/limited"))
         .andExpect(status().isTooManyRequests())
+        .andExpect(header().string("Retry-After", "1"))
         .andExpect(jsonPath("$.code").value(429));
   }
 }

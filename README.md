@@ -65,6 +65,16 @@ flowchart TD
 3. **提交后失效与多维限流。** `MerchantService` 使用 `TransactionTemplate` 确保数据库实际提交后才删缓存，删除失败投递失效主题。补偿消费者直接传播失败，让 Broker 重试。限流脚本使用 Redis 服务端时间及 ZSET 滑动窗口，依次检查 GLOBAL、IP、USER，超限经统一异常处理器返回 HTTP 429；同一毫秒内用 UUID 避免成员覆盖。
 4. **超时与支付竞争可重试。** 秒杀消费者在创建事务提交后发送等级 5（1 分钟）延迟消息，投递失败触发原订单消息重试。支付、关单都以 `status=0 AND version=?` 为条件，胜者推进状态并增加版本。关单与 MySQL 库存回补在同一事务；提交后 Redis Lua 使用 `SREM` 的返回值决定是否 `INCR`，重复消息不会重复回补，Redis 失败时重复消费已关闭订单即可修复。
 
+## 演示与验证截图
+
+离线 MockMvc 端到端链路实测：逻辑过期缓存、秒杀异步受理、一人一单、滑动窗口限流（含 `Retry-After`）与支付 / 超时关单版本冲突。使用真实控制器、服务和 AOP，Redis、MQ、Mapper 采用离线替身；截图不代表真实中间件集成或压力测试。
+
+![核心秒杀与限流接口演示](docs/images/01-api-seckill-walkthrough.png)
+
+执行 `mvn -B -ntp clean test` 生成的原始 JaCoCo 报告，67 项测试全部通过。报告统计仓库测试覆盖率，不包含临时 MockMvc 演练。
+
+![JaCoCo 单元测试覆盖率报告](docs/images/02-jacoco-coverage.png)
+
 ## 工程目录
 
 ```text

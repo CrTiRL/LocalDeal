@@ -39,7 +39,7 @@ public class SlidingWindowLimitAspect {
       if (!limiter.allow(
           "localdeal:limit:" + rule.key() + ":" + dimension + ":" + identity,
           rule.windowMillis(),
-          rule.maxRequests())) throw new RateLimitException();
+          rule.maxRequests())) throw new RateLimitException(rule.windowMillis());
     }
     return point.proceed();
   }
