@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: LocalDeal
+  datasource:
+    url: ${MYSQL_URL:jdbc:mysql://localhost:3306/localdeal?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    username: ${MYSQL_USER:localdeal}
+    password: ${MYSQL_PASSWORD:localdeal_dev}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3s
+rocketmq:
+  name-server: ${ROCKETMQ_NAMESRV:localhost:9876}
+  producer:
+    group: localdeal-producer
+    send-message-timeout: 3000
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+server:
+  port: ${PORT:8080}

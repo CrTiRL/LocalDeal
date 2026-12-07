@@ -1,0 +1,80 @@
+name: localdeal
+services:
+  mysql:
+    image: mysql:8.0.40
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-localdeal_root_dev}
+      MYSQL_DATABASE: localdeal
+      MYSQL_USER: localdeal
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-localdeal_dev}
+      TZ: Asia/Shanghai
+    ports: ["127.0.0.1:3306:3306"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./sql/demo.sql:/docker-entrypoint-initdb.d/02-demo.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7.4.1
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  namesrv:
+    image: apache/rocketmq:5.3.1
+    command: sh mqnamesrv
+    environment:
+      JAVA_OPT_EXT: -Xms256m -Xmx256m -Xmn128m
+    ports: ["127.0.0.1:9876:9876"]
+    volumes: ["namesrv-logs:/home/rocketmq/logs"]
+    healthcheck:
+      test: ["CMD-SHELL", "bash mqadmin clusterList -n localhost:9876 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+  broker:
+    image: apache/rocketmq:5.3.1
+    command: sh mqbroker -n namesrv:9876 -c /home/rocketmq/broker.conf
+    environment:
+      JAVA_OPT_EXT: -Xms512m -Xmx512m -Xmn256m
+    depends_on:
+      namesrv:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:10909:10909"
+      - "127.0.0.1:10911:10911"
+      - "127.0.0.1:10912:10912"
+    volumes:
+      - ./config/broker.conf:/home/rocketmq/broker.conf:ro
+      - broker-store:/home/rocketmq/store
+      - broker-logs:/home/rocketmq/logs
+    healthcheck:
+      test: ["CMD-SHELL", "bash mqadmin clusterList -n namesrv:9876 | grep -q broker-a"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+  topics:
+    image: apache/rocketmq:5.3.1
+    depends_on:
+      broker:
+        condition: service_healthy
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        sh mqadmin updateTopic -n namesrv:9876 -b broker:10911 -t localdeal-seckill-order-topic &&
+        sh mqadmin updateTopic -n namesrv:9876 -b broker:10911 -t localdeal-cache-evict-topic &&
+        sh mqadmin updateTopic -n namesrv:9876 -b broker:10911 -t localdeal-order-timeout-topic
+volumes:
+  mysql-data:
+  redis-data:
+  namesrv-logs:
+  broker-store:
+  broker-logs:
